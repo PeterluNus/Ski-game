@@ -1,0 +1,1376 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#071019" />
+    <title>&#39118;&#38459;&#28369;&#38634;</title>
+    <style>
+:root {
+  color-scheme: dark;
+  --ink: #f7fbff;
+  --muted: #9fb1bf;
+  --panel: rgba(7, 16, 25, 0.72);
+  --panel-strong: rgba(10, 23, 34, 0.92);
+  --line: rgba(255, 255, 255, 0.16);
+  --red: #ff5a5f;
+  --gold: #ffc857;
+  --cyan: #5ee0ff;
+  --green: #26c485;
+  --shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+  font-family:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    "Microsoft YaHei", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #071019;
+  color: var(--ink);
+  touch-action: manipulation;
+}
+
+button {
+  border: 0;
+  color: inherit;
+  font: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.game-shell {
+  position: relative;
+  width: 100vw;
+  height: 100svh;
+  min-height: 520px;
+  overflow: hidden;
+  background: #071019;
+}
+
+#gameCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hud {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: max(14px, env(safe-area-inset-left));
+  right: max(14px, env(safe-area-inset-right));
+  z-index: 4;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 86px)) 1fr;
+  gap: 8px;
+  align-items: stretch;
+  pointer-events: none;
+}
+
+.metric,
+.pose-badge {
+  min-height: 54px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  backdrop-filter: blur(16px);
+  box-shadow: var(--shadow);
+}
+
+.metric {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+
+.metric-label {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1;
+}
+
+.metric strong {
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.pose-badge {
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  min-width: 96px;
+  max-width: 148px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: #dff8ff;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pose-badge.is-ready {
+  color: #e7fff4;
+  border-color: rgba(38, 196, 133, 0.55);
+  background: rgba(5, 74, 49, 0.72);
+}
+
+.pose-badge.is-push {
+  color: #fff9df;
+  border-color: rgba(255, 200, 87, 0.68);
+  background: rgba(111, 76, 0, 0.75);
+}
+
+.pose-badge.is-lost {
+  color: #ffe3e3;
+  border-color: rgba(255, 90, 95, 0.62);
+  background: rgba(100, 14, 25, 0.75);
+}
+
+.camera-panel {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  z-index: 3;
+  width: min(28vw, 150px);
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 8px;
+  background: #02070d;
+  box-shadow: var(--shadow);
+}
+
+#cameraVideo,
+#poseCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#cameraVideo {
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+#poseCanvas {
+  pointer-events: none;
+  transform: scaleX(-1);
+}
+
+.controls {
+  position: absolute;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transform: translateX(-50%);
+}
+
+.icon-button,
+.text-button,
+.launch-button {
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--panel-strong);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(14px);
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+}
+
+.icon-button.primary {
+  width: 64px;
+  height: 64px;
+  color: #071019;
+  border-color: rgba(255, 255, 255, 0.45);
+  background: var(--gold);
+}
+
+.button-glyph {
+  display: block;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.text-button {
+  height: 48px;
+  min-width: 64px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.center-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 6;
+  width: min(86vw, 390px);
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(7, 16, 25, 0.86);
+  box-shadow: var(--shadow);
+  transform: translate(-50%, -50%);
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease,
+    visibility 180ms ease;
+}
+
+.center-card.is-hidden {
+  visibility: hidden;
+  opacity: 0;
+  transform: translate(-50%, -46%);
+}
+
+.center-card h1 {
+  margin: 0 0 10px;
+  color: #ffffff;
+  font-size: 34px;
+  line-height: 1.05;
+  letter-spacing: 0;
+}
+
+.center-card p {
+  margin: 0 0 18px;
+  color: #cbd8e4;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.launch-button {
+  width: 100%;
+  min-height: 52px;
+  border-radius: 8px;
+  color: #071019;
+  background: var(--gold);
+  font-size: 17px;
+  font-weight: 800;
+}
+
+@media (max-width: 430px) {
+  .hud {
+    grid-template-columns: repeat(2, minmax(0, 78px)) 1fr;
+  }
+
+  .metric {
+    min-height: 50px;
+    padding: 7px 9px;
+  }
+
+  .metric strong {
+    font-size: 21px;
+  }
+
+  .pose-badge {
+    min-width: 82px;
+    max-width: 118px;
+    font-size: 12px;
+  }
+
+  .camera-panel {
+    width: 112px;
+    bottom: calc(94px + env(safe-area-inset-bottom));
+  }
+
+  .center-card {
+    padding: 20px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .game-shell {
+    min-height: 360px;
+  }
+
+  .camera-panel {
+    width: min(17vw, 120px);
+    bottom: max(16px, env(safe-area-inset-bottom));
+    right: max(88px, env(safe-area-inset-right));
+  }
+
+  .controls {
+    left: auto;
+    right: max(14px, env(safe-area-inset-right));
+    transform: none;
+  }
+}
+
+    </style>
+  </head>
+  <body>
+    <main class="game-shell">
+      <canvas id="gameCanvas" aria-label="&#28369;&#38634;&#28216;&#25103;&#30011;&#38754;"></canvas>
+
+      <section class="hud" aria-label="&#28216;&#25103;&#29366;&#24577;">
+        <div class="metric">
+          <span class="metric-label">&#36895;&#24230;</span>
+          <strong id="speedText">0.0</strong>
+        </div>
+        <div class="metric">
+          <span class="metric-label">&#36317;&#31163;</span>
+          <strong id="distanceText">0</strong>
+        </div>
+        <div class="pose-badge" id="poseBadge">&#24453;&#26426;</div>
+      </section>
+
+      <section class="camera-panel" aria-label="&#25668;&#20687;&#22836;&#39044;&#35272;">
+        <video id="cameraVideo" autoplay muted playsinline></video>
+        <canvas id="poseCanvas"></canvas>
+      </section>
+
+      <nav class="controls" aria-label="&#28216;&#25103;&#25511;&#21046;">
+        <button class="icon-button primary" id="startButton" type="button" aria-label="&#24320;&#22987;">
+          <span class="button-glyph">&#9654;</span>
+        </button>
+        <button class="icon-button" id="pauseButton" type="button" aria-label="&#26242;&#20572;">
+          <span class="button-glyph">&#8545;</span>
+        </button>
+        <button class="text-button" id="calibrateButton" type="button">&#26657;&#20934;</button>
+      </nav>
+
+      <div class="center-card" id="startCard">
+        <h1>&#39118;&#38459;&#28369;&#38634;</h1>
+        <p id="statusText">&#25171;&#24320;&#25668;&#20687;&#22836;&#21518;&#65292;&#31449;&#21040;&#20840;&#36523;&#20837;&#38236;&#30340;&#20301;&#32622;&#12290;</p>
+        <button class="launch-button" id="launchButton" type="button">&#24320;&#22987;&#28369;&#38634;</button>
+      </div>
+    </main>
+
+    <script>
+const gameCanvas = document.querySelector("#gameCanvas");
+const gameCtx = gameCanvas.getContext("2d");
+const poseCanvas = document.querySelector("#poseCanvas");
+const poseCtx = poseCanvas.getContext("2d");
+const video = document.querySelector("#cameraVideo");
+const startCard = document.querySelector("#startCard");
+const statusText = document.querySelector("#statusText");
+const poseBadge = document.querySelector("#poseBadge");
+const speedText = document.querySelector("#speedText");
+const distanceText = document.querySelector("#distanceText");
+const launchButton = document.querySelector("#launchButton");
+const startButton = document.querySelector("#startButton");
+const pauseButton = document.querySelector("#pauseButton");
+const calibrateButton = document.querySelector("#calibrateButton");
+
+const LOCAL_VISION_MODULE_URL = "./vendor/tasks-vision/vision_bundle.mjs";
+const VISION_WASM_ROOTS = [
+  new URL("./vendor/tasks-vision/wasm", window.location.href).href,
+];
+const LOCAL_MODEL_URL = new URL("./models/pose_landmarker_lite.task", window.location.href).href;
+const MIN_MODEL_BYTES = 1_000_000;
+const POSE_INIT_TIMEOUT_MS = 120_000;
+const ENABLE_MOTION_FALLBACK_ON_INIT_ERROR = false;
+
+const POSE_CONNECTIONS = [
+  [11, 12],
+  [11, 13],
+  [13, 15],
+  [12, 14],
+  [14, 16],
+  [11, 23],
+  [12, 24],
+  [23, 24],
+  [23, 25],
+  [25, 27],
+  [24, 26],
+  [26, 28],
+];
+
+const state = {
+  appStarted: false,
+  paused: false,
+  poseLandmarker: null,
+  poseLoopRunning: false,
+  lastVideoTime: -1,
+  lastPoseRun: 0,
+  lastPoseMs: 0,
+  lastMotionRun: 0,
+  prevWrists: null,
+  latestLandmarks: null,
+  latestPoseOk: false,
+  armPower: 0,
+  driveFlash: 0,
+  motionFallback: false,
+  motionLoopRunning: false,
+  motionPrevGray: null,
+  motionSample: null,
+  motionDebug: { leftShift: 0, rightShift: 0, confidence: 0 },
+  skierSpeed: 0,
+  distance: 0,
+  trackMeters: 0,
+  elapsed: 0,
+  pointerY: null,
+  gates: [],
+  snow: [],
+  lastGameMs: performance.now(),
+};
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function lerp(from, to, amount) {
+  return from + (to - from) * amount;
+}
+
+function easeOutCubic(t) {
+  return 1 - Math.pow(1 - t, 3);
+}
+
+function setStatus(message) {
+  statusText.textContent = message;
+}
+
+function setBadge(message, mode = "") {
+  poseBadge.className = `pose-badge${mode ? ` ${mode}` : ""}`;
+  poseBadge.textContent = message;
+}
+
+function friendlyErrorMessage(error) {
+  const message = error?.message || String(error || "未知错误");
+  if (message.includes("timeout") || message.includes("超时")) {
+    return "姿态识别加载超时，请确认 GitHub Pages 已部署完整，或刷新后再试。";
+  }
+  if (message.includes("Failed to fetch") || message.includes("NetworkError")) {
+    return "模型或 wasm 文件没有加载成功，请检查 GitHub Pages 上的 models 和 vendor 文件夹。";
+  }
+  if (message.includes("WebAssembly")) {
+    return "当前浏览器 WebAssembly 初始化失败，请用 Chrome 或 Safari 打开。";
+  }
+  return `姿态识别初始化失败：${message}`;
+}
+
+function withTimeout(promise, ms, message) {
+  let timeoutId;
+  const timeout = new Promise((_, reject) => {
+    timeoutId = window.setTimeout(() => reject(new Error(message)), ms);
+  });
+
+  return Promise.race([promise, timeout]).finally(() => {
+    window.clearTimeout(timeoutId);
+  });
+}
+
+function getPoseApi() {
+  const bundledApi = window.vision || window.tasksVision || {};
+  const FilesetResolver = bundledApi.FilesetResolver || window.FilesetResolver;
+  const PoseLandmarker = bundledApi.PoseLandmarker || window.PoseLandmarker;
+
+  if (!FilesetResolver || !PoseLandmarker) {
+    return null;
+  }
+
+  return { FilesetResolver, PoseLandmarker };
+}
+
+async function importLocalPoseApi() {
+  const localModule = await import(LOCAL_VISION_MODULE_URL);
+  window.vision = { ...window.vision, ...localModule };
+  return {
+    FilesetResolver: localModule.FilesetResolver,
+    PoseLandmarker: localModule.PoseLandmarker,
+  };
+}
+
+async function waitForPoseApi() {
+  const existingApi = getPoseApi();
+  if (existingApi) return existingApi;
+
+  try {
+    return await importLocalPoseApi();
+  } catch (error) {
+    console.warn("本地姿态识别库导入失败。", error);
+  }
+
+  throw new Error("本地姿态识别库没有加载成功。");
+}
+
+function resizeCanvases() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const width = Math.max(1, Math.floor(gameCanvas.clientWidth * dpr));
+  const height = Math.max(1, Math.floor(gameCanvas.clientHeight * dpr));
+  if (gameCanvas.width !== width || gameCanvas.height !== height) {
+    gameCanvas.width = width;
+    gameCanvas.height = height;
+  }
+  gameCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const poseRect = poseCanvas.getBoundingClientRect();
+  const poseWidth = Math.max(1, Math.floor(poseRect.width * dpr));
+  const poseHeight = Math.max(1, Math.floor(poseRect.height * dpr));
+  if (poseCanvas.width !== poseWidth || poseCanvas.height !== poseHeight) {
+    poseCanvas.width = poseWidth;
+    poseCanvas.height = poseHeight;
+  }
+  poseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function seedScene() {
+  state.gates = Array.from({ length: 12 }, (_, index) => ({
+    z: 18 + index * 12,
+    offset: (Math.sin(index * 1.72) * 0.5 + Math.sin(index * 0.63) * 0.2) * 0.55,
+  }));
+
+  state.snow = Array.from({ length: 90 }, (_, index) => ({
+    x: ((Math.sin(index * 12.9898) * 43758.5453) % 1 + 1) % 1,
+    y: ((Math.sin(index * 78.233) * 24634.6345) % 1 + 1) % 1,
+    r: 0.5 + (((Math.sin(index * 4.31) * 913.17) % 1 + 1) % 1) * 1.7,
+  }));
+}
+
+async function initCamera() {
+  if (window.location.protocol === "file:") {
+    throw new Error("不能双击打开 HTML，请通过 localhost 或 HTTPS 地址打开。");
+  }
+
+  if (!navigator.mediaDevices?.getUserMedia) {
+    throw new Error("这个浏览器暂时不能调用摄像头。");
+  }
+
+  if (!window.isSecureContext) {
+    throw new Error("手机摄像头需要 HTTPS 页面。");
+  }
+
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: {
+      facingMode: "user",
+      width: { ideal: 720 },
+      height: { ideal: 1280 },
+    },
+  });
+
+  video.srcObject = stream;
+  await video.play();
+}
+
+async function resolveLocalModelUrl() {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 3500);
+
+  try {
+    const response = await fetch(LOCAL_MODEL_URL, {
+      method: "HEAD",
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    const bytes = Number(response.headers.get("content-length") || 0);
+    if (response.ok && bytes > MIN_MODEL_BYTES) {
+      return LOCAL_MODEL_URL;
+    }
+  } catch (error) {
+    console.warn("本地姿态模型不可用。", error);
+  } finally {
+    window.clearTimeout(timeout);
+  }
+
+  throw new Error("本地姿态模型还没有下载成功，已切换到动作检测模式。");
+}
+
+async function createPoseLandmarker() {
+  setStatus("正在检查本地姿态模型...");
+  const modelUrl = await resolveLocalModelUrl();
+  setStatus("正在载入本地姿态识别库...");
+  const { FilesetResolver, PoseLandmarker } = await waitForPoseApi();
+  let lastError;
+
+  for (const wasmRoot of VISION_WASM_ROOTS) {
+    try {
+      setStatus("正在载入本地 wasm...");
+      const visionFiles = await FilesetResolver.forVisionTasks(wasmRoot);
+      try {
+        setStatus("正在初始化姿态识别...");
+        return await PoseLandmarker.createFromOptions(visionFiles, {
+          baseOptions: {
+            modelAssetPath: modelUrl,
+            delegate: "GPU",
+          },
+          runningMode: "VIDEO",
+          numPoses: 1,
+          minPoseDetectionConfidence: 0.45,
+          minPosePresenceConfidence: 0.45,
+          minTrackingConfidence: 0.45,
+        });
+      } catch (gpuError) {
+        lastError = gpuError;
+        setStatus("正在使用兼容模式初始化...");
+        return await PoseLandmarker.createFromOptions(visionFiles, {
+          baseOptions: {
+            modelAssetPath: modelUrl,
+            delegate: "CPU",
+          },
+          runningMode: "VIDEO",
+          numPoses: 1,
+          minPoseDetectionConfidence: 0.45,
+          minPosePresenceConfidence: 0.45,
+          minTrackingConfidence: 0.45,
+        });
+      }
+    } catch (error) {
+      lastError = error;
+      console.warn(error);
+    }
+  }
+
+  throw lastError || new Error("姿态识别模型没有加载成功。");
+}
+
+async function startExperience() {
+  if (state.appStarted) {
+    state.paused = false;
+    startCard.classList.add("is-hidden");
+    return;
+  }
+
+  setStatus("正在打开摄像头...");
+  setBadge("载入", "");
+
+  try {
+    await initCamera();
+    setStatus("正在载入动作识别...");
+    try {
+      state.poseLandmarker = await withTimeout(
+        createPoseLandmarker(),
+        POSE_INIT_TIMEOUT_MS,
+        "姿态识别初始化超时。"
+      );
+      state.motionFallback = false;
+    } catch (poseError) {
+      console.warn(poseError);
+      if (!ENABLE_MOTION_FALLBACK_ON_INIT_ERROR) {
+        setStatus(friendlyErrorMessage(poseError));
+        setBadge("识别失败", "is-lost");
+        startCard.classList.remove("is-hidden");
+        return;
+      }
+
+      state.poseLandmarker = null;
+      state.motionFallback = true;
+      state.latestPoseOk = true;
+    }
+
+    state.appStarted = true;
+    state.paused = false;
+    startCard.classList.add("is-hidden");
+    setBadge(state.motionFallback ? "动作检测" : "找人", state.motionFallback ? "is-ready" : "");
+    if (!state.poseLoopRunning) {
+      state.poseLoopRunning = true;
+      requestAnimationFrame(runPoseLoop);
+    }
+    if (state.motionFallback && !state.motionLoopRunning) {
+      state.motionLoopRunning = true;
+      requestAnimationFrame(runMotionFallbackLoop);
+    }
+  } catch (error) {
+    setStatus(error.message || "无法启动摄像头。");
+    setBadge("受限", "is-lost");
+    startCard.classList.remove("is-hidden");
+  }
+}
+
+function pauseExperience() {
+  if (!state.appStarted) return;
+  state.paused = !state.paused;
+  setBadge(state.paused ? "暂停" : "继续", state.paused ? "" : "is-ready");
+}
+
+function resetRun() {
+  state.distance = 0;
+  state.trackMeters = 0;
+  state.skierSpeed = 0;
+  state.armPower = 0;
+  state.driveFlash = 0;
+  state.prevWrists = null;
+  state.motionPrevGray = null;
+  state.motionDebug = { leftShift: 0, rightShift: 0, confidence: 0 };
+  state.lastPoseMs = 0;
+  seedScene();
+}
+
+function landmarkVisible(point, threshold = 0.42) {
+  return point && (point.visibility === undefined || point.visibility >= threshold);
+}
+
+function averageY(a, b) {
+  return (a.y + b.y) * 0.5;
+}
+
+function processPose(result, nowMs) {
+  const landmarks = result.landmarks?.[0];
+  state.latestLandmarks = landmarks || null;
+
+  if (!landmarks) {
+    state.latestPoseOk = false;
+    state.prevWrists = null;
+    setBadge("找不到人", "is-lost");
+    return;
+  }
+
+  const leftWrist = landmarks[15];
+  const rightWrist = landmarks[16];
+  const leftShoulder = landmarks[11];
+  const rightShoulder = landmarks[12];
+  const leftHip = landmarks[23];
+  const rightHip = landmarks[24];
+  const leftAnkle = landmarks[27];
+  const rightAnkle = landmarks[28];
+
+  const upperBodyVisible =
+    landmarkVisible(leftWrist) &&
+    landmarkVisible(rightWrist) &&
+    landmarkVisible(leftShoulder) &&
+    landmarkVisible(rightShoulder) &&
+    landmarkVisible(leftHip) &&
+    landmarkVisible(rightHip);
+
+  const fullBodyVisible =
+    upperBodyVisible && landmarkVisible(leftAnkle, 0.28) && landmarkVisible(rightAnkle, 0.28);
+
+  if (!upperBodyVisible) {
+    state.latestPoseOk = false;
+    state.prevWrists = null;
+    setBadge("调整距离", "is-lost");
+    return;
+  }
+
+  state.latestPoseOk = fullBodyVisible;
+
+  const shoulderY = averageY(leftShoulder, rightShoulder);
+  const hipY = averageY(leftHip, rightHip);
+  const bodyScale = Math.max(0.16, hipY - shoulderY);
+  const wristAverageY = averageY(leftWrist, rightWrist);
+  const wristsInStrokeZone = wristAverageY > shoulderY - bodyScale * 0.9 && wristAverageY < hipY + bodyScale * 0.6;
+  const dt = state.lastPoseMs ? clamp((nowMs - state.lastPoseMs) / 1000, 0.016, 0.18) : 0;
+
+  if (dt && state.prevWrists && wristsInStrokeZone) {
+    const leftVy = (leftWrist.y - state.prevWrists.leftY) / dt;
+    const rightVy = (rightWrist.y - state.prevWrists.rightY) / dt;
+    const bothDown = Math.min(leftVy, rightVy);
+    const normalizedDown = bothDown / bodyScale;
+    const drive = clamp((normalizedDown - 0.85) * 0.28, 0, 2.4);
+
+    if (drive > 0.02) {
+      state.armPower = Math.max(state.armPower, drive);
+      state.driveFlash = 1;
+      setBadge("加速", "is-push");
+    } else {
+      setBadge(fullBodyVisible ? "全身入镜" : "退远一点", fullBodyVisible ? "is-ready" : "is-lost");
+    }
+  } else {
+    setBadge(fullBodyVisible ? "全身入镜" : "退远一点", fullBodyVisible ? "is-ready" : "is-lost");
+  }
+
+  state.prevWrists = {
+    leftY: leftWrist.y,
+    rightY: rightWrist.y,
+  };
+  state.lastPoseMs = nowMs;
+}
+
+function runPoseLoop(nowMs) {
+  if (state.poseLandmarker && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+    const hasNewFrame = video.currentTime !== state.lastVideoTime;
+    const underBudget = nowMs - state.lastPoseRun > 48;
+    if (hasNewFrame && underBudget) {
+      state.lastVideoTime = video.currentTime;
+      state.lastPoseRun = nowMs;
+      try {
+        const result = state.poseLandmarker.detectForVideo(video, nowMs);
+        processPose(result, nowMs);
+        drawPoseOverlay();
+      } catch (error) {
+        console.warn(error);
+        state.poseLandmarker = null;
+        state.motionFallback = true;
+        state.latestPoseOk = true;
+        setBadge("动作检测", "is-ready");
+        if (!state.motionLoopRunning) {
+          state.motionLoopRunning = true;
+          requestAnimationFrame(runMotionFallbackLoop);
+        }
+      }
+    }
+  }
+
+  requestAnimationFrame(runPoseLoop);
+}
+
+function getVideoRect() {
+  const rect = poseCanvas.getBoundingClientRect();
+  if (!video.videoWidth || !video.videoHeight) {
+    return { x: 0, y: 0, width: rect.width, height: rect.height };
+  }
+
+  const boxRatio = rect.width / rect.height;
+  const videoRatio = video.videoWidth / video.videoHeight;
+  if (videoRatio > boxRatio) {
+    const width = rect.height * videoRatio;
+    return { x: (rect.width - width) * 0.5, y: 0, width, height: rect.height };
+  }
+
+  const height = rect.width / videoRatio;
+  return { x: 0, y: (rect.height - height) * 0.5, width: rect.width, height };
+}
+
+function pointOnPreview(point, rect) {
+  return {
+    x: rect.x + point.x * rect.width,
+    y: rect.y + point.y * rect.height,
+  };
+}
+
+function drawPoseOverlay() {
+  const rect = poseCanvas.getBoundingClientRect();
+  poseCtx.clearRect(0, 0, rect.width, rect.height);
+  const landmarks = state.latestLandmarks;
+  if (!landmarks) return;
+
+  const videoRect = getVideoRect();
+  poseCtx.lineCap = "round";
+  poseCtx.lineJoin = "round";
+
+  for (const [from, to] of POSE_CONNECTIONS) {
+    const a = landmarks[from];
+    const b = landmarks[to];
+    if (!landmarkVisible(a, 0.25) || !landmarkVisible(b, 0.25)) continue;
+    const p1 = pointOnPreview(a, videoRect);
+    const p2 = pointOnPreview(b, videoRect);
+    poseCtx.strokeStyle = from === 13 || from === 14 ? "#ffc857" : "#5ee0ff";
+    poseCtx.lineWidth = 2.5;
+    poseCtx.beginPath();
+    poseCtx.moveTo(p1.x, p1.y);
+    poseCtx.lineTo(p2.x, p2.y);
+    poseCtx.stroke();
+  }
+
+  for (const index of [11, 12, 15, 16, 23, 24, 27, 28]) {
+    const point = landmarks[index];
+    if (!landmarkVisible(point, 0.25)) continue;
+    const p = pointOnPreview(point, videoRect);
+    poseCtx.fillStyle = index === 15 || index === 16 ? "#ffc857" : "#ffffff";
+    poseCtx.beginPath();
+    poseCtx.arc(p.x, p.y, index === 15 || index === 16 ? 4.2 : 3.2, 0, Math.PI * 2);
+    poseCtx.fill();
+  }
+}
+
+function getMotionSample() {
+  if (!state.motionSample) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 96;
+    canvas.height = 128;
+    state.motionSample = {
+      canvas,
+      ctx: canvas.getContext("2d", { willReadFrequently: true }),
+      width: canvas.width,
+      height: canvas.height,
+    };
+  }
+
+  const { canvas, ctx, width, height } = state.motionSample;
+  ctx.drawImage(video, 0, 0, width, height);
+  const rgba = ctx.getImageData(0, 0, width, height).data;
+  const gray = new Uint8ClampedArray(width * height);
+
+  for (let i = 0, j = 0; i < rgba.length; i += 4, j += 1) {
+    gray[j] = rgba[i] * 0.299 + rgba[i + 1] * 0.587 + rgba[i + 2] * 0.114;
+  }
+
+  return { gray, width, height };
+}
+
+function measureVerticalShift(current, previous, width, height, x0, x1, y0, y1) {
+  const maxShift = 7;
+  let bestShift = 0;
+  let bestScore = Infinity;
+  let stillScore = Infinity;
+
+  for (let shift = -maxShift; shift <= maxShift; shift += 1) {
+    let score = 0;
+    let count = 0;
+
+    for (let y = y0 + maxShift; y < y1 - maxShift; y += 2) {
+      const previousY = y - shift;
+      for (let x = x0; x < x1; x += 2) {
+        score += Math.abs(current[y * width + x] - previous[previousY * width + x]);
+        count += 1;
+      }
+    }
+
+    score /= Math.max(1, count);
+    if (shift === 0) {
+      stillScore = score;
+    }
+    if (score < bestScore) {
+      bestScore = score;
+      bestShift = shift;
+    }
+  }
+
+  return {
+    shift: bestShift,
+    confidence: clamp((stillScore - bestScore) / 18, 0, 1),
+  };
+}
+
+function sampleMotionFallback() {
+  const { gray, width, height } = getMotionSample();
+
+  if (!state.motionPrevGray) {
+    state.motionPrevGray = gray;
+    drawMotionFallbackOverlay();
+    return;
+  }
+
+  const y0 = Math.floor(height * 0.18);
+  const y1 = Math.floor(height * 0.78);
+  const left = measureVerticalShift(
+    gray,
+    state.motionPrevGray,
+    width,
+    height,
+    Math.floor(width * 0.08),
+    Math.floor(width * 0.42),
+    y0,
+    y1
+  );
+  const right = measureVerticalShift(
+    gray,
+    state.motionPrevGray,
+    width,
+    height,
+    Math.floor(width * 0.58),
+    Math.floor(width * 0.92),
+    y0,
+    y1
+  );
+
+  state.motionPrevGray = gray;
+  state.motionDebug = {
+    leftShift: left.shift,
+    rightShift: right.shift,
+    confidence: (left.confidence + right.confidence) * 0.5,
+  };
+
+  const downwardShift = Math.min(left.shift, right.shift);
+  const confidence = state.motionDebug.confidence;
+
+  if (downwardShift > 1 && confidence > 0.08) {
+    const drive = clamp((downwardShift - 1) * 0.18 + confidence * 0.7, 0.18, 2.1);
+    state.armPower = Math.max(state.armPower, drive);
+    state.driveFlash = 1;
+    setBadge("下压加速", "is-push");
+  } else {
+    setBadge("动作检测", "is-ready");
+  }
+
+  drawMotionFallbackOverlay();
+}
+
+function drawMotionFallbackOverlay() {
+  const rect = poseCanvas.getBoundingClientRect();
+  poseCtx.clearRect(0, 0, rect.width, rect.height);
+  const videoRect = getVideoRect();
+  const leftX = videoRect.x + videoRect.width * 0.08;
+  const rightX = videoRect.x + videoRect.width * 0.58;
+  const zoneY = videoRect.y + videoRect.height * 0.18;
+  const zoneW = videoRect.width * 0.34;
+  const zoneH = videoRect.height * 0.6;
+  const arrowAlpha = clamp(state.motionDebug.confidence + state.driveFlash * 0.5, 0.22, 0.95);
+
+  poseCtx.lineWidth = 2;
+  poseCtx.strokeStyle = `rgba(94, 224, 255, ${arrowAlpha})`;
+  poseCtx.fillStyle = `rgba(94, 224, 255, ${arrowAlpha * 0.1})`;
+
+  for (const x of [leftX, rightX]) {
+    poseCtx.beginPath();
+    if (poseCtx.roundRect) {
+      poseCtx.roundRect(x, zoneY, zoneW, zoneH, 6);
+    } else {
+      poseCtx.rect(x, zoneY, zoneW, zoneH);
+    }
+    poseCtx.fill();
+    poseCtx.stroke();
+  }
+
+  poseCtx.strokeStyle = `rgba(255, 200, 87, ${arrowAlpha})`;
+  poseCtx.lineWidth = 4;
+  poseCtx.lineCap = "round";
+
+  for (const x of [leftX + zoneW * 0.5, rightX + zoneW * 0.5]) {
+    const startY = zoneY + zoneH * 0.28;
+    const endY = zoneY + zoneH * 0.68 + state.driveFlash * 16;
+    poseCtx.beginPath();
+    poseCtx.moveTo(x, startY);
+    poseCtx.lineTo(x, endY);
+    poseCtx.stroke();
+
+    poseCtx.beginPath();
+    poseCtx.moveTo(x - 8, endY - 8);
+    poseCtx.lineTo(x, endY);
+    poseCtx.lineTo(x + 8, endY - 8);
+    poseCtx.stroke();
+  }
+}
+
+function runMotionFallbackLoop(nowMs) {
+  if (
+    state.motionFallback &&
+    video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA &&
+    nowMs - state.lastMotionRun > 70
+  ) {
+    state.lastMotionRun = nowMs;
+    if (!state.paused) {
+      sampleMotionFallback();
+    } else {
+      drawMotionFallbackOverlay();
+    }
+  }
+
+  requestAnimationFrame(runMotionFallbackLoop);
+}
+
+function addManualBoost(amount) {
+  if (!state.appStarted || state.paused) return;
+  state.armPower = Math.max(state.armPower, amount);
+  state.driveFlash = 1;
+}
+
+function updateGame(dt) {
+  if (state.appStarted && !state.paused) {
+    const canDrive = state.motionFallback || state.latestLandmarks;
+    const poseMultiplier = canDrive ? (state.latestPoseOk ? 6.2 : 4.4) : 0;
+    const target = state.armPower * poseMultiplier;
+    state.skierSpeed = lerp(state.skierSpeed, target, 1 - Math.exp(-dt * 5));
+    state.distance += state.skierSpeed * dt * 6.5;
+    state.trackMeters += state.skierSpeed * dt * 12;
+    state.elapsed += dt;
+  } else {
+    state.skierSpeed = lerp(state.skierSpeed, 0, 1 - Math.exp(-dt * 4));
+  }
+
+  state.armPower *= Math.exp(-dt * 2.9);
+  state.driveFlash *= Math.exp(-dt * 5.8);
+
+  let farthestGate = state.gates.reduce((max, gate) => Math.max(max, gate.z), state.trackMeters + 24);
+  for (const gate of state.gates) {
+    if (gate.z < state.trackMeters - 10) {
+      farthestGate += 12 + Math.abs(Math.sin(gate.z * 0.37)) * 10;
+      gate.z = farthestGate;
+      gate.offset =
+        (Math.sin(farthestGate * 0.19) * 0.55 + Math.sin(farthestGate * 0.73) * 0.26) * 0.62;
+    }
+  }
+
+  speedText.textContent = (state.skierSpeed * 9.5).toFixed(1);
+  distanceText.textContent = Math.floor(state.distance).toString();
+}
+
+function trackCenter(width, t) {
+  return width * 0.5 + Math.sin(state.trackMeters * 0.018 + t * 4.9) * width * 0.13 * t;
+}
+
+function drawMountains(width, height, horizon) {
+  const sky = gameCtx.createLinearGradient(0, 0, 0, horizon + 80);
+  sky.addColorStop(0, "#7fd0f4");
+  sky.addColorStop(0.56, "#d7eef7");
+  sky.addColorStop(1, "#f9fbff");
+  gameCtx.fillStyle = sky;
+  gameCtx.fillRect(0, 0, width, height);
+
+  gameCtx.fillStyle = "#5b7986";
+  gameCtx.beginPath();
+  gameCtx.moveTo(0, horizon + 36);
+  for (let i = 0; i <= 6; i += 1) {
+    const x = (i / 6) * width;
+    const peak = horizon - 95 - Math.sin(i * 1.8) * 34;
+    gameCtx.lineTo(x + width * 0.09, peak);
+    gameCtx.lineTo(x + width * 0.19, horizon + 40);
+  }
+  gameCtx.lineTo(width, height);
+  gameCtx.lineTo(0, height);
+  gameCtx.fill();
+
+  gameCtx.fillStyle = "#edf6fa";
+  gameCtx.beginPath();
+  gameCtx.moveTo(0, horizon + 58);
+  for (let i = 0; i <= 5; i += 1) {
+    const x = (i / 5) * width;
+    const peak = horizon - 38 - Math.cos(i * 2.1) * 22;
+    gameCtx.lineTo(x + width * 0.1, peak);
+    gameCtx.lineTo(x + width * 0.28, horizon + 62);
+  }
+  gameCtx.lineTo(width, height);
+  gameCtx.lineTo(0, height);
+  gameCtx.fill();
+}
+
+function drawTrack(width, height, horizon) {
+  const bottom = height + 80;
+  const leftBottom = width * 0.17;
+  const rightBottom = width * 0.83;
+
+  gameCtx.fillStyle = "#f8fbff";
+  gameCtx.fillRect(0, horizon, width, height - horizon);
+
+  const trackGradient = gameCtx.createLinearGradient(0, horizon, 0, height);
+  trackGradient.addColorStop(0, "#eef8ff");
+  trackGradient.addColorStop(1, "#d7edf9");
+
+  gameCtx.fillStyle = trackGradient;
+  gameCtx.beginPath();
+  gameCtx.moveTo(width * 0.48, horizon);
+  gameCtx.bezierCurveTo(width * 0.42, height * 0.48, leftBottom, height * 0.78, -width * 0.1, bottom);
+  gameCtx.lineTo(width * 1.1, bottom);
+  gameCtx.bezierCurveTo(rightBottom, height * 0.78, width * 0.58, height * 0.48, width * 0.52, horizon);
+  gameCtx.closePath();
+  gameCtx.fill();
+
+  for (let i = 0; i < 24; i += 1) {
+    const t = ((i * 0.07 + state.trackMeters * 0.018) % 1 + 1) % 1;
+    const eased = easeOutCubic(t);
+    const y = horizon + eased * (height - horizon + 70);
+    const x = trackCenter(width, t);
+    const spread = width * (0.03 + eased * 0.38);
+    gameCtx.strokeStyle = `rgba(61, 115, 143, ${0.08 + eased * 0.14})`;
+    gameCtx.lineWidth = 1 + eased * 2.2;
+    gameCtx.beginPath();
+    gameCtx.moveTo(x - spread, y);
+    gameCtx.lineTo(x + spread, y);
+    gameCtx.stroke();
+  }
+
+  for (const side of [-1, 1]) {
+    gameCtx.strokeStyle = "rgba(23, 84, 101, 0.22)";
+    gameCtx.lineWidth = 2;
+    gameCtx.beginPath();
+    for (let i = 0; i <= 40; i += 1) {
+      const t = i / 40;
+      const eased = easeOutCubic(t);
+      const y = horizon + eased * (height - horizon + 90);
+      const x = trackCenter(width, t) + side * width * (0.03 + eased * 0.35);
+      if (i === 0) gameCtx.moveTo(x, y);
+      else gameCtx.lineTo(x, y);
+    }
+    gameCtx.stroke();
+  }
+}
+
+function drawGate(gate, width, height, horizon) {
+  const ahead = gate.z - state.trackMeters;
+  if (ahead < -8 || ahead > 92) return;
+
+  const t = 1 - ahead / 92;
+  const eased = easeOutCubic(clamp(t, 0, 1));
+  const y = horizon + eased * (height - horizon + 50);
+  const x = trackCenter(width, eased) + gate.offset * width * eased;
+  const half = 24 + eased * 72;
+  const poleHeight = 28 + eased * 84;
+  const poleWidth = 2 + eased * 4;
+
+  gameCtx.lineWidth = poleWidth;
+  gameCtx.strokeStyle = gate.offset > 0 ? "#ff5a5f" : "#276ef1";
+  for (const side of [-1, 1]) {
+    gameCtx.beginPath();
+    gameCtx.moveTo(x + side * half, y);
+    gameCtx.lineTo(x + side * (half + 5), y - poleHeight);
+    gameCtx.stroke();
+  }
+
+  gameCtx.fillStyle = "rgba(255, 255, 255, 0.7)";
+  gameCtx.beginPath();
+  gameCtx.ellipse(x, y + 4, half * 1.08, 4 + eased * 8, 0, 0, Math.PI * 2);
+  gameCtx.fill();
+}
+
+function drawTrees(width, height, horizon) {
+  for (let i = 0; i < 26; i += 1) {
+    const lane = i % 2 === 0 ? -1 : 1;
+    const t = ((i * 0.061 + state.trackMeters * 0.008) % 1 + 1) % 1;
+    const eased = easeOutCubic(t);
+    const y = horizon + eased * (height - horizon + 70);
+    const x =
+      trackCenter(width, t) +
+      lane * width * (0.29 + eased * 0.34) +
+      Math.sin(i * 2.4) * width * 0.05;
+    const size = 10 + eased * 72;
+    if (x < -size || x > width + size) continue;
+
+    gameCtx.fillStyle = "#0e6b56";
+    gameCtx.beginPath();
+    gameCtx.moveTo(x, y - size);
+    gameCtx.lineTo(x - size * 0.48, y + size * 0.26);
+    gameCtx.lineTo(x + size * 0.48, y + size * 0.26);
+    gameCtx.closePath();
+    gameCtx.fill();
+
+    gameCtx.fillStyle = "#8b5a38";
+    gameCtx.fillRect(x - size * 0.06, y + size * 0.14, size * 0.12, size * 0.26);
+  }
+}
+
+function drawSnow(width, height) {
+  gameCtx.fillStyle = "rgba(255, 255, 255, 0.88)";
+  for (const flake of state.snow) {
+    const speedOffset = state.trackMeters * (0.005 + flake.r * 0.002);
+    const y = ((flake.y + speedOffset) % 1) * height;
+    const x = (flake.x + Math.sin(y * 0.013 + state.elapsed) * 0.012) * width;
+    gameCtx.beginPath();
+    gameCtx.arc(x, y, flake.r, 0, Math.PI * 2);
+    gameCtx.fill();
+  }
+}
+
+function drawSkier(width, height) {
+  const skierX = width * 0.5;
+  const skierY = height * 0.79;
+  const bob = Math.sin(state.elapsed * 14) * clamp(state.skierSpeed / 8, 0, 1.4);
+  const lean = clamp(state.skierSpeed / 9, 0, 1) * 0.18;
+
+  gameCtx.save();
+  gameCtx.translate(skierX, skierY + bob);
+  gameCtx.rotate(Math.sin(state.trackMeters * 0.04) * 0.05);
+
+  gameCtx.strokeStyle = "rgba(24, 46, 64, 0.72)";
+  gameCtx.lineWidth = 4;
+  gameCtx.lineCap = "round";
+  gameCtx.beginPath();
+  gameCtx.moveTo(-25, 54);
+  gameCtx.lineTo(-5, 8);
+  gameCtx.lineTo(4, 8);
+  gameCtx.lineTo(25, 54);
+  gameCtx.stroke();
+
+  gameCtx.strokeStyle = "#222d38";
+  gameCtx.lineWidth = 7;
+  gameCtx.beginPath();
+  gameCtx.moveTo(-38, 62);
+  gameCtx.lineTo(-2, 52);
+  gameCtx.moveTo(38, 62);
+  gameCtx.lineTo(2, 52);
+  gameCtx.stroke();
+
+  gameCtx.strokeStyle = "#111924";
+  gameCtx.lineWidth = 5;
+  gameCtx.beginPath();
+  gameCtx.moveTo(-8, 8);
+  gameCtx.lineTo(-26, 32);
+  gameCtx.moveTo(8, 8);
+  gameCtx.lineTo(26, 32);
+  gameCtx.stroke();
+
+  gameCtx.fillStyle = "#ff5a5f";
+  gameCtx.beginPath();
+  if (gameCtx.roundRect) {
+    gameCtx.roundRect(-18, -36, 36, 48, 8);
+  } else {
+    gameCtx.rect(-18, -36, 36, 48);
+  }
+  gameCtx.fill();
+
+  gameCtx.save();
+  gameCtx.rotate(lean);
+  gameCtx.fillStyle = "#13202d";
+  gameCtx.beginPath();
+  gameCtx.arc(0, -51, 15, 0, Math.PI * 2);
+  gameCtx.fill();
+  gameCtx.fillStyle = "#ffc857";
+  gameCtx.fillRect(-15, -53, 30, 7);
+  gameCtx.restore();
+
+  if (state.driveFlash > 0.04) {
+    gameCtx.strokeStyle = `rgba(255, 200, 87, ${0.45 * state.driveFlash})`;
+    gameCtx.lineWidth = 2 + 5 * state.driveFlash;
+    for (let i = 0; i < 4; i += 1) {
+      gameCtx.beginPath();
+      gameCtx.moveTo(-30 + i * 20, 76);
+      gameCtx.lineTo(-50 + i * 28, 112);
+      gameCtx.stroke();
+    }
+  }
+
+  gameCtx.restore();
+}
+
+function drawGame() {
+  resizeCanvases();
+  const width = gameCanvas.clientWidth;
+  const height = gameCanvas.clientHeight;
+  const horizon = Math.max(128, height * 0.31);
+
+  drawMountains(width, height, horizon);
+  drawTrack(width, height, horizon);
+  drawTrees(width, height, horizon);
+  for (const gate of state.gates) drawGate(gate, width, height, horizon);
+  drawSkier(width, height);
+  drawSnow(width, height);
+}
+
+function gameLoop(nowMs) {
+  const dt = clamp((nowMs - state.lastGameMs) / 1000, 0.001, 0.05);
+  state.lastGameMs = nowMs;
+  updateGame(dt);
+  drawGame();
+  requestAnimationFrame(gameLoop);
+}
+
+launchButton.addEventListener("click", startExperience);
+startButton.addEventListener("click", startExperience);
+pauseButton.addEventListener("click", pauseExperience);
+calibrateButton.addEventListener("click", resetRun);
+
+gameCanvas.addEventListener("pointerdown", (event) => {
+  state.pointerY = event.clientY;
+});
+
+gameCanvas.addEventListener("pointermove", (event) => {
+  if (state.pointerY === null) return;
+  const downDelta = event.clientY - state.pointerY;
+  if (downDelta > 22) {
+    addManualBoost(clamp(downDelta / 120, 0.2, 1.6));
+    state.pointerY = event.clientY;
+  }
+});
+
+gameCanvas.addEventListener("pointerup", () => {
+  state.pointerY = null;
+});
+
+gameCanvas.addEventListener("pointercancel", () => {
+  state.pointerY = null;
+});
+
+window.addEventListener("resize", resizeCanvases);
+
+if (!window.isSecureContext) {
+  setStatus("手机摄像头需要 HTTPS 页面，本地调试可用 localhost。");
+  setBadge("HTTPS", "is-lost");
+}
+
+seedScene();
+resizeCanvases();
+requestAnimationFrame(gameLoop);
+
+    </script>
+  </body>
+</html>
